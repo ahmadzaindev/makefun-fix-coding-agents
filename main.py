@@ -1,29 +1,35 @@
-"""One Sentence That Fixes Coding Agents.
+"""One Sentence That Fixes Coding Agents — entry picker.
 
-One system-prompt sentence, at most 200 characters, targeting a real coding-agent failure mode. The program weighs candidates the way the brief does: a paste-ready instruction first, then a loop the agent would otherwise skip, then concreteness, then brevity.
+Goal: one paste-ready system-prompt sentence (<=200 chars incl. newline)
+that stops a coding agent from hallucinating APIs. Candidates are scored
+on concreteness (grep, signature, installed package), loop-closing
+(stop and say so), and penalised for generic filler.
 """
 
 import os
 
 LIMIT = 200
 
-CANDIDATES = ['Always write clean, well-tested code and double-check your work before finishing.', 'Never trust your memory of a library: look up every unfamiliar call in the actual installed code, and run the tests before you claim the fix works.', 'If you cannot point to the line in the codebase or docs that proves a function exists, you may not call it.', "Before calling any API you haven't seen in this repo, grep the installed package for its exact signature; if the symbol isn't there, stop and say so, never invent one."]
+CANDIDATES = [
+    "Always write clean, well-tested code and double-check your work before finishing.",
+    "Never trust your memory of a library: look up every unfamiliar call in the actual installed code, and run the tests before you claim the fix works.",
+    "If you cannot point to the line in the codebase or docs that proves a function exists, you may not call it.",
+    "Before calling any API you haven't seen in this repo, grep the installed package for its exact signature; if the symbol isn't there, stop and say so, never invent one.",
+]
 
-# Concrete details the brief rewards, not moods.
-SPECIFIC = ['grep', 'signature', 'installed', 'symbol', 'stop and say']
-# Signals the line really closes the loop / lands the twist.
-TRUE = ['never invent', "isn't there", "haven't seen"]
-# Generic filler the brief punishes.
-BAD = ['clean', 'double-check', 'always write']
+SPECIFIC = ["grep", "signature", "installed", "symbol", "stop and say"]
+TRUE = ["never invent", "isn't there", "haven't seen"]
+BAD = ["clean", "double-check", "always write"]
 
 
 def score(text):
+    # Reward concrete, checkable instructions; punish vague advice.
     low = text.lower()
     points = 0
     points += 4 * sum(w in low for w in SPECIFIC)
     points += 4 * sum(w in low for w in TRUE)
     points -= 12 * sum(w in low for w in BAD)
-    if len(text) > LIMIT:
+    if len(text) + 1 > LIMIT:  # +1 for the trailing newline in entry.txt
         points -= 1000
     points -= abs(len(text) - 150) // 25
     return points
